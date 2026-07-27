@@ -1,1 +1,63 @@
-# paper
+# FairFace cGAN — synteza i interaktywna modyfikacja twarzy
+
+Projekt generuje syntetyczne twarze przy pomocy warunkowego GAN (cGAN, styl DCGAN),
+wytrenowanego na datasecie **FairFace** (folder `FairFace/` ze zrzutu ekranu Kaggle:
+`train/`, `val/`, `train_labels.csv`, `val_labels.csv`).
+
+Warunkowanie odbywa się na trzech cechach z etykiet FairFace: **płeć**, **grupa wiekowa**,
+**rasa** — dzięki temu można potem sterować wygenerowaną twarzą i modyfikować jej cechy
+interaktywnie, przy zachowaniu tego samego wektora szumu ("tożsamości").
+
+## Pliki
+
+- `dataset.py` — ładowanie obrazów i etykiet z FairFace do PyTorch `Dataset`
+- `models.py` — architektura Generatora i Dyskryminatora (warunkowy DCGAN)
+- `train.py` — pętla treningowa, zapisuje checkpointy i przykładowe obrazy
+- `generate_interactive.py` — aplikacja Gradio do interaktywnej generacji/modyfikacji cech
+
+## Instalacja
+
+```bash
+pip install --break-system-packages torch torchvision pandas pillow tqdm gradio numpy
+```
+
+(Dla przyspieszenia treningu zalecane GPU z CUDA — trening na samym CPU będzie bardzo wolny.)
+
+## 1. Trening
+
+```bash
+python train.py --data_root /sciezka/do/FairFace --image_size 64 --epochs 30 --batch_size 128
+```
+
+- `--data_root` to folder `FairFace` zawierający `train/`, `val/`, `train_labels.csv`, `val_labels.csv`
+  (dokładnie taki, jaki widać w Data Explorerze na zrzucie ekranu z Kaggle).
+- Checkpointy trafiają do `./checkpoints/latest.pt`, przykładowe obrazy po każdej epoce do `./samples/`.
+- Trening można wznowić: `--resume ./checkpoints/latest.pt`.
+- Dla lepszej jakości (kosztem czasu treningu i VRAM) można ustawić `--image_size 128`.
+
+Orientacyjnie: 64x64, batch 128, GPU klasy RTX — sensowne, rozpoznawalne twarze po
+ok. 20–40 epokach (kilka godzin), pełna zbieżność cGAN może wymagać więcej.
+
+## 2. Interaktywna generacja i modyfikacja cech
+
+Po wytrenowaniu modelu:
+
+```bash
+python generate_interactive.py --checkpoint ./checkpoints/latest.pt
+```
+
+Otworzy się aplikacja Gradio (link lokalny w konsoli), gdzie można:
+
+- wybrać **płeć / wiek / rasę** z list rozwijanych — twarz aktualizuje się natychmiast,
+  z zachowaniem tej samej "bazowej tożsamości" (wektora szumu z),
+- wylosować **zupełnie nową twarz** zaznaczając "Nowa losowa twarz",
+- przesuwać suwak **interpolacji** między dwiema losowymi tożsamościami przy
+  tych samych cechach demograficznych, obserwując płynne przejście twarzy.
+
+## Uwagi etyczne i jakościowe
+
+- Model uczy się rozkładu danych treningowych — jakość i różnorodność wygenerowanych
+  twarzy zależy od jakości i balansu danych FairFace oraz długości treningu.
+- To prosty DCGAN/cGAN dydaktyczny; dla dużo wyższej jakości (photorealistic) docelowo
+  używa się architektur typu StyleGAN2/3 — struktura kodu (Generator/Discriminator/dataset)
+  jest jednak analogiczna i można ją rozbudować.
