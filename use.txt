@@ -1,0 +1,82 @@
+Jak używać tego projektu do generowania syntetycznych twarzy
+==========================================================
+
+1. Przygotowanie środowiska
+--------------------------
+- Zainstaluj Python 3.10 lub nowszy.
+- Utwórz środowisko wirtualne:
+  python -m venv .venv
+- Aktywuj środowisko:
+  - Linux/macOS:
+    source .venv/bin/activate
+  - Windows:
+    .venv\Scripts\activate
+- Zainstaluj zależności:
+  pip install -r requirements.txt
+
+2. Przygotowanie danych
+-----------------------
+- Pobierz dataset FairFace i rozpakuj go do folderu o nazwie FairFace.
+- W folderze powinny znajdować się:
+  - train/
+  - val/
+  - train_labels.csv
+  - val_labels.csv
+
+3. Trenowanie modelu
+-------------------
+Uruchom trening:
+
+python train.py --data_root /ścieżka/do/FairFace --image_size 64 --epochs 30 --batch_size 128
+
+Parametry:
+- --data_root: ścieżka do folderu FairFace
+- --image_size: 64 lub 128
+- --epochs: liczba epok treningu
+- --batch_size: rozmiar batcha
+
+Wyniki treningu:
+- checkpoint zostanie zapisany do folderu checkpoints/
+- przykładowe obrazy do folderu samples/
+
+4. Uruchomienie generatora interaktywnego
+----------------------------------------
+Po treningu uruchom:
+
+python generate_interactive.py --checkpoint ./checkpoints/latest.pt
+
+Po uruchomieniu aplikacji Gradio otworzy się lokalny adres w przeglądarce.
+
+5. Jak działa interfejs
+----------------------
+- Płeć: wybór płci do wygenerowania twarzy
+- Wiek: wybór grupy wiekowej
+- Rasa: wybór kategorii rasowej
+- Nowa losowa twarz: generuje nową tożsamość
+- Suwak interpolacji: pozwala mieszać dwie różne twarze w sposób płynny
+
+6. Dostosowanie elementów twarzy
+-------------------------------
+Projekt pozwala modyfikować twarz poprzez zmianę wartości etykiet demograficznych:
+- zmiana płci
+- zmiana grupy wiekowej
+- zmiana rasy
+
+Dzięki temu można obserwować, jak model zmienia cechy wyglądu twarzy przy zachowaniu tej samej losowej tożsamości.
+
+7. Wskazówki
+-----------
+- Jeśli nie masz GPU, trening będzie wolniejszy.
+- Dla lepszej jakości obrazu można zwiększyć image_size do 128.
+- Dla szybszego sprawdzenia działania można użyć mniejszego batch_size i mniejszej liczby epok.
+- Jeśli model nie działa poprawnie, sprawdź czy ścieżka do danych i checkpointa jest poprawna.
+
+8. Przykładowe użycie
+--------------------
+Przykład treningu na CPU:
+
+python train.py --data_root ./FairFace --image_size 64 --epochs 10 --batch_size 32
+
+Przykład uruchomienia generatora:
+
+python generate_interactive.py --checkpoint ./checkpoints/latest.pt

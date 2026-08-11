@@ -1,0 +1,7 @@
+{
+  "python.defaultInterpreterPath": "/workspaces/paper/.venv/bin/python",
+  "python.analysis.extraPaths": [
+    "/workspaces/paper"
+  ],
+  "python.analysis.autoImportCompletions": true
+}

@@ -20,10 +20,12 @@ Przykład:
 """
 
 import os
+
 import pandas as pd
+import torch
+import torchvision.transforms as T
 from PIL import Image
 from torch.utils.data import Dataset
-import torchvision.transforms as T
 
 
 # Kanoniczne listy kategorii FairFace (7-klasowa wersja "race").
@@ -47,8 +49,9 @@ class LabelEncoder:
         self.to_cat = {i: c for i, c in enumerate(self.categories)}
 
     def encode(self, value):
+        """Mapuje etykietę na indeks, dodając nową kategorię, jeśli nie była wcześniej znana."""
         if value not in self.to_idx:
-            # dopisz nieznaną kategorię na końcu (bezpieczny fallback)
+            # Dopisz nieznaną kategorię na końcu (bezpieczny fallback).
             self.categories.append(value)
             idx = len(self.categories) - 1
             self.to_idx[value] = idx
@@ -76,20 +79,21 @@ class FairFaceDataset(Dataset):
         self.root_dir = root_dir
         self.df = pd.read_csv(os.path.join(root_dir, csv_name))
 
-        # Normalizacja nazw kolumn (czasem bywają z dużej/małej litery)
+        # Normalizacja nazw kolumn (czasem bywają z dużej/małej litery).
         self.df.columns = [c.strip().lower() for c in self.df.columns]
         assert {"file", "age", "gender", "race"}.issubset(self.df.columns), \
             f"Nieoczekiwane kolumny w {csv_name}: {self.df.columns.tolist()}"
 
-        # Współdzielone encodery, żeby train/val używały tych samych indeksów
+        # Współdzielone encodery, żeby train/val używały tych samych indeksów.
         self.gender_encoder = gender_encoder or LabelEncoder(DEFAULT_GENDERS)
         self.age_encoder = age_encoder or LabelEncoder(DEFAULT_AGE_BUCKETS)
         self.race_encoder = race_encoder or LabelEncoder(DEFAULT_RACES)
 
+        # Transformacja obrazu: resize -> tensor -> normalizacja do [-1, 1].
         self.transform = T.Compose([
             T.Resize((image_size, image_size)),
             T.ToTensor(),
-            T.Normalize([0.5] * 3, [0.5] * 3),  # skalowanie do [-1, 1] (pod Tanh w generatorze)
+            T.Normalize([0.5] * 3, [0.5] * 3),  # Skalowanie do [-1, 1] (pod Tanh w generatorze).
         ])
 
     def __len__(self):
@@ -98,7 +102,11 @@ class FairFaceDataset(Dataset):
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
 
-        img_path = os.path.join(self.root_dir, row["file"])
+        # Ścieżka jest budowana względem katalogu z danymi, więc dataset działa zarówno na Linuxie, jak i Windowsie.
+        img_path = os.path.join(self.root_dir, str(row["file"]))
+        if not os.path.isfile(img_path):
+            raise FileNotFoundError(f"Nie znaleziono obrazu: {img_path}")
+
         image = Image.open(img_path).convert("RGB")
         image = self.transform(image)
 

@@ -24,10 +24,11 @@ from torchvision.utils import save_image
 from tqdm import tqdm
 
 from dataset import FairFaceDataset
-from models import Generator, Discriminator, weights_init, LATENT_DIM
+from models import Generator, Discriminator, LATENT_DIM, weights_init
 
 
 def parse_args():
+    """Parsuje argumenty CLI dla treningu."""
     p = argparse.ArgumentParser()
     p.add_argument("--data_root", type=str, required=True,
                     help="Folder 'FairFace' zawierający train/, val/, train_labels.csv, val_labels.csv")
@@ -42,9 +43,18 @@ def parse_args():
     return p.parse_args()
 
 
+def resolve_device(requested_device):
+    """Zwraca bezpieczne urządzenie obliczeniowe."""
+    if requested_device == "cuda" and not torch.cuda.is_available():
+        print("CUDA niedostępne, używam CPU.")
+        return "cpu"
+    return requested_device
+
+
 def main():
+    """Uruchamia pełen proces treningu GAN-a."""
     args = parse_args()
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(resolve_device("cuda" if torch.cuda.is_available() else "cpu"))
     print(f"Urządzenie: {device}")
 
     ckpt_dir = os.path.join(args.out_dir, "checkpoints")
@@ -52,13 +62,21 @@ def main():
     os.makedirs(ckpt_dir, exist_ok=True)
     os.makedirs(sample_dir, exist_ok=True)
 
+    # Dataset jest wczytywany z katalogu FairFace i dostarcza etykiety w formie indeksów.
     train_ds = FairFaceDataset(args.data_root, "train_labels.csv", image_size=args.image_size)
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True,
-                               num_workers=args.num_workers, drop_last=True, pin_memory=True)
+    train_loader = DataLoader(
+        train_ds,
+        batch_size=args.batch_size,
+        shuffle=True,
+        num_workers=args.num_workers,
+        drop_last=True,
+        pin_memory=(device.type == "cuda"),
+    )
 
     n_genders, n_ages, n_races = train_ds.n_genders, train_ds.n_ages, train_ds.n_races
     print(f"Kategorie -> płeć: {n_genders}, wiek: {n_ages}, rasa: {n_races}")
 
+    # Tworzymy oba moduły modelu i inicjalizujemy je zgodnie z zasadami DCGAN.
     G = Generator(n_genders, n_ages, n_races, image_size=args.image_size).to(device)
     D = Discriminator(n_genders, n_ages, n_races, image_size=args.image_size).to(device)
     G.apply(weights_init)
@@ -69,8 +87,16 @@ def main():
     opt_D = torch.optim.Adam(D.parameters(), lr=args.lr, betas=(args.beta1, 0.999))
 
     start_epoch = 0
-    if args.resume and os.path.isfile(args.resume):
+    if args.resume:
+        if not os.path.isfile(args.resume):
+            raise FileNotFoundError(f"Nie znaleziono checkpointa do wznowienia: {args.resume}")
+
         ckpt = torch.load(args.resume, map_location=device)
+        required_keys = ["G", "D", "opt_G", "opt_D", "epoch"]
+        missing = [key for key in required_keys if key not in ckpt]
+        if missing:
+            raise KeyError(f"Checkpoint nie zawiera wymaganych kluczy: {missing}")
+
         G.load_state_dict(ckpt["G"])
         D.load_state_dict(ckpt["D"])
         opt_G.load_state_dict(ckpt["opt_G"])
@@ -78,14 +104,14 @@ def main():
         start_epoch = ckpt["epoch"] + 1
         print(f"Wznowiono trening od epoki {start_epoch}")
 
-    # Stały zestaw testowy do wizualnej kontroli postępu treningu (te same z co epokę)
+    # Stały zestaw testowy do wizualnej kontroli postępu treningu (te same z każdym krokiem).
     fixed_z = torch.randn(16, LATENT_DIM, device=device)
     fixed_gender = torch.randint(0, n_genders, (16,), device=device)
     fixed_age = torch.randint(0, n_ages, (16,), device=device)
     fixed_race = torch.randint(0, n_races, (16,), device=device)
 
     for epoch in range(start_epoch, args.epochs):
-        pbar = tqdm(train_loader, desc=f"Epoka {epoch+1}/{args.epochs}")
+        pbar = tqdm(train_loader, desc=f"Epoka {epoch + 1}/{args.epochs}")
         for real_imgs, gender_idx, age_idx, race_idx in pbar:
             real_imgs = real_imgs.to(device)
             gender_idx = gender_idx.to(device)
@@ -93,7 +119,7 @@ def main():
             race_idx = race_idx.to(device)
             bs = real_imgs.size(0)
 
-            real_labels = torch.full((bs, 1), 0.9, device=device)  # label smoothing
+            real_labels = torch.full((bs, 1), 0.9, device=device)  # Label smoothing dla stabilniejszego treningu.
             fake_labels = torch.zeros((bs, 1), device=device)
 
             # --- Trening dyskryminatora ---
@@ -119,12 +145,12 @@ def main():
 
             pbar.set_postfix(loss_d=f"{loss_d.item():.3f}", loss_g=f"{loss_g.item():.3f}")
 
-        # Zapis przykładowych obrazów po epoce
+        # Zapis przykładowych obrazów po każdej epoce, aby śledzić postęp treningu.
         G.eval()
         with torch.no_grad():
             samples = G(fixed_z, fixed_gender, fixed_age, fixed_race)
-            samples = (samples + 1) / 2  # z [-1,1] do [0,1]
-            save_image(samples, os.path.join(sample_dir, f"epoch_{epoch+1:03d}.png"), nrow=4)
+            samples = (samples + 1) / 2  # Z [-1, 1] do [0, 1].
+            save_image(samples, os.path.join(sample_dir, f"epoch_{epoch + 1:03d}.png"), nrow=4)
         G.train()
 
         torch.save({
