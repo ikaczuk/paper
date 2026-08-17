@@ -11,6 +11,11 @@ Oczekiwana struktura folderu (zgodna ze zrzutem ekranu z Kaggle):
         train_labels.csv
         val_labels.csv
 
+Lub bezpośrednio z archiwum ZIP:
+
+    FairFace.zip             <- zawierające folder FairFace/ z ww. strukturą
+                               (archiwum będzie automatycznie rozpakowane)
+
 Oryginalne kolumny w train_labels.csv / val_labels.csv (FairFace):
     file, age, gender, race, service_test
 
@@ -20,6 +25,10 @@ Przykład:
 """
 
 import os
+import zipfile
+import tempfile
+import shutil
+import atexit
 
 import pandas as pd
 import torch
@@ -38,6 +47,63 @@ DEFAULT_RACES = [
     "White", "Black", "Latino_Hispanic", "East Asian",
     "Southeast Asian", "Indian", "Middle Eastern"
 ]
+
+
+# Globalna lista tymczasowych folderów do czyszczenia przy wyjściu
+_temp_dirs_to_cleanup = []
+
+
+def _cleanup_temp_dirs():
+    """Usuwa wszystkie tymczasowe foldery przy zamknięciu programu."""
+    for temp_dir in _temp_dirs_to_cleanup:
+        if os.path.exists(temp_dir):
+            try:
+                shutil.rmtree(temp_dir)
+                print(f"Usunięto tymczasowy folder: {temp_dir}")
+            except Exception as e:
+                print(f"Błąd przy usuwaniu {temp_dir}: {e}")
+
+
+# Zarejestruj funkcję czyszczenia przy wyjściu
+atexit.register(_cleanup_temp_dirs)
+
+
+def _extract_zip_if_needed(root_dir):
+    """
+    Jeśli root_dir wskazuje na plik .zip, rozpakuje go do tymczasowego folderu.
+    W przeciwnym razie zwraca root_dir bez zmian.
+    
+    Zwraca: ścieżka do folderu zawierającego dane (rozpakowany zip lub oryginalny folder).
+    """
+    if not isinstance(root_dir, str):
+        return root_dir
+    
+    # Sprawdź czy to plik zip
+    if root_dir.lower().endswith('.zip') and os.path.isfile(root_dir):
+        print(f"Wykryto archiwum ZIP: {root_dir}")
+        print("Rozpakowanie archiwum...")
+        
+        # Stwórz tymczasowy folder
+        temp_dir = tempfile.mkdtemp(prefix="fairface_")
+        _temp_dirs_to_cleanup.append(temp_dir)
+        
+        # Rozpakuj archiwum
+        with zipfile.ZipFile(root_dir, 'r') as zip_ref:
+            zip_ref.extractall(temp_dir)
+        
+        print(f"Rozpakowano do: {temp_dir}")
+        
+        # Jeśli w archiwum jest jeden folder, użyj jego jako root_dir
+        items = os.listdir(temp_dir)
+        if len(items) == 1 and os.path.isdir(os.path.join(temp_dir, items[0])):
+            extracted_dir = os.path.join(temp_dir, items[0])
+            print(f"Użyto rozpakowanego folderu: {extracted_dir}")
+            return extracted_dir
+        else:
+            print(f"Użyto rozpakowanego archiwum: {temp_dir}")
+            return temp_dir
+    
+    return root_dir
 
 
 class LabelEncoder:
@@ -69,13 +135,17 @@ class FairFaceDataset(Dataset):
     """
     Dataset PyTorch zwracający: (obraz_tensor, gender_idx, age_idx, race_idx)
 
-    root_dir     - ścieżka do folderu "FairFace" (ten ze zrzutu ekranu)
+    root_dir     - ścieżka do folderu "FairFace" lub do pliku .zip zawierającego FairFace/
+                   (jeśli to plik .zip, zostanie automatycznie rozpakowany)
     csv_name     - "train_labels.csv" albo "val_labels.csv"
     image_size   - docelowy rozmiar obrazu (kwadrat), np. 64 lub 128
     """
 
     def __init__(self, root_dir, csv_name="train_labels.csv", image_size=64,
                  gender_encoder=None, age_encoder=None, race_encoder=None):
+        # Rozpakuj archiwum ZIP jeśli to konieczne
+        root_dir = _extract_zip_if_needed(root_dir)
+        
         self.root_dir = root_dir
         self.df = pd.read_csv(os.path.join(root_dir, csv_name))
 

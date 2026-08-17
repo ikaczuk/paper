@@ -5,6 +5,9 @@ Trening warunkowego GAN (cGAN) na datasecie FairFace.
 
 Użycie:
     python train.py --data_root /sciezka/do/FairFace --epochs 30 --image_size 64
+    
+    Lub z archiwum ZIP:
+    python train.py --data_root /sciezka/do/FairFace.zip --epochs 30 --image_size 64
 
 Wymagania (pip install --break-system-packages):
     torch torchvision pandas pillow tqdm
@@ -12,6 +15,7 @@ Wymagania (pip install --break-system-packages):
 W trakcie treningu:
     - checkpointy zapisywane są co epokę do ./checkpoints/
     - przykładowe wygenerowane obrazy (siatka) zapisywane są do ./samples/
+    - archiwum ZIP jest automatycznie rozpakowane do folderu tymczasowego
 """
 
 import argparse
@@ -31,7 +35,7 @@ def parse_args():
     """Parsuje argumenty CLI dla treningu."""
     p = argparse.ArgumentParser()
     p.add_argument("--data_root", type=str, required=True,
-                    help="Folder 'FairFace' zawierający train/, val/, train_labels.csv, val_labels.csv")
+                    help="Folder 'FairFace' lub plik .zip zawierający FairFace/ z train/, val/, train_labels.csv, val_labels.csv")
     p.add_argument("--image_size", type=int, default=64, choices=[64, 128])
     p.add_argument("--batch_size", type=int, default=128)
     p.add_argument("--epochs", type=int, default=30)

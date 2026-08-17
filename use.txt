@@ -23,14 +23,23 @@ Jak używać tego projektu do generowania syntetycznych twarzy
   - train_labels.csv
   - val_labels.csv
 
+OPCJONALNIE: Możesz również użyć archiwum ZIP bezpośrednio:
+- Umieść rozpakowany dataset FairFace w pliku FairFace.zip
+- Podczas treningu możesz podać ścieżkę do .zip zamiast folderu
+- Archiwum zostanie automatycznie rozpakowane
+
 3. Trenowanie modelu
 -------------------
 Uruchom trening:
 
 python train.py --data_root /ścieżka/do/FairFace --image_size 64 --epochs 30 --batch_size 128
 
+Lub z archiwum ZIP:
+
+python train.py --data_root /ścieżka/do/FairFace.zip --image_size 64 --epochs 30 --batch_size 128
+
 Parametry:
-- --data_root: ścieżka do folderu FairFace
+- --data_root: ścieżka do folderu FairFace lub do pliku .zip zawierającego FairFace/
 - --image_size: 64 lub 128
 - --epochs: liczba epok treningu
 - --batch_size: rozmiar batcha
@@ -38,6 +47,8 @@ Parametry:
 Wyniki treningu:
 - checkpoint zostanie zapisany do folderu checkpoints/
 - przykładowe obrazy do folderu samples/
+- jeśli użytkownik podał plik .zip, zostanie automatycznie rozpakowany do folderu tymczasowego
+  i wyczyszczony po zakończeniu treningu
 
 4. Uruchomienie generatora interaktywnego
 ----------------------------------------
