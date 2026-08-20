@@ -18,7 +18,7 @@ fi
 
 if [ ! -f "dataset.zip" ]; then
     echo "❌ Plik dataset.zip nie znaleziony."
-    exit 1
+    exit \1
 fi
 
 echo -e "${GREEN}✓ Projekt znaleziony${NC}\n"

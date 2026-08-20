@@ -157,7 +157,7 @@ def main():
             save_image(samples, os.path.join(sample_dir, f"epoch_{epoch + 1:03d}.png"), nrow=4)
         G.train()
 
-        torch.save({
+        ckpt_data = {
             "epoch": epoch,
             "G": G.state_dict(),
             "D": D.state_dict(),
@@ -170,7 +170,15 @@ def main():
             "gender_categories": train_ds.gender_encoder.categories,
             "age_categories": train_ds.age_encoder.categories,
             "race_categories": train_ds.race_encoder.categories,
-        }, os.path.join(ckpt_dir, "latest.pt"))
+        }
+
+        # Save latest checkpoint (overwritten each epoch)
+        latest_path = os.path.join(ckpt_dir, "latest.pt")
+        torch.save(ckpt_data, latest_path)
+
+        # Also save a per-epoch checkpoint for easy resume/inspection
+        epoch_path = os.path.join(ckpt_dir, f"epoch_{epoch + 1:03d}.pt")
+        torch.save(ckpt_data, epoch_path)
 
     print("Trening zakończony. Checkpointy w:", ckpt_dir)
 

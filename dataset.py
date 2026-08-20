@@ -109,19 +109,32 @@ def _extract_zip_if_needed(root_dir):
 class LabelEncoder:
     """Zamienia wartości tekstowe etykiet (age/gender/race) na indeksy int i z powrotem."""
 
-    def __init__(self, categories):
+    def __init__(self, categories, allow_unknown=True):
         self.categories = list(categories)
         self.to_idx = {c: i for i, c in enumerate(self.categories)}
         self.to_cat = {i: c for i, c in enumerate(self.categories)}
+        self.allow_unknown = allow_unknown
 
     def encode(self, value):
-        """Mapuje etykietę na indeks, dodając nową kategorię, jeśli nie była wcześniej znana."""
+        """
+        Mapuje etykietę na indeks.
+        
+        Jeśli value jest znany, zwraca jego indeks.
+        Jeśli value jest nieznany:
+          - Jeśli allow_unknown=True, dodaje nową kategorię (stare zachowanie)
+          - Jeśli allow_unknown=False, zwraca 0 (pierwsza kategoria)
+        """
         if value not in self.to_idx:
-            # Dopisz nieznaną kategorię na końcu (bezpieczny fallback).
-            self.categories.append(value)
-            idx = len(self.categories) - 1
-            self.to_idx[value] = idx
-            self.to_cat[idx] = value
+            if self.allow_unknown:
+                # Dopisz nieznaną kategorię na końcu (bezpieczny fallback).
+                self.categories.append(value)
+                idx = len(self.categories) - 1
+                self.to_idx[value] = idx
+                self.to_cat[idx] = value
+                return idx
+            else:
+                # Użyj pierwszej kategorii jako default
+                return 0
         return self.to_idx[value]
 
     def decode(self, idx):
@@ -159,12 +172,39 @@ class FairFaceDataset(Dataset):
         self.age_encoder = age_encoder or LabelEncoder(DEFAULT_AGE_BUCKETS)
         self.race_encoder = race_encoder or LabelEncoder(DEFAULT_RACES)
 
+        # Odkryj wszystkie unikalne wartości w CSV i zaktualizuj encodery,
+        # aby uniknąć dynamicznego dodawania nowych kategorii podczas treningu.
+        self._finalize_encoders()
+
         # Transformacja obrazu: resize -> tensor -> normalizacja do [-1, 1].
         self.transform = T.Compose([
             T.Resize((image_size, image_size)),
             T.ToTensor(),
             T.Normalize([0.5] * 3, [0.5] * 3),  # Skalowanie do [-1, 1] (pod Tanh w generatorze).
         ])
+
+    def _finalize_encoders(self):
+        """
+        Odkrywa wszystkie unikalne wartości w CSV dla gender, age, race
+        i aktualizuje encodery, aby zawierały wszystkie kategorie.
+        Po finalizacji, encodery nie będą dodawać nowych kategorii (allow_unknown=False).
+        """
+        unique_genders = self.df["gender"].str.strip().unique()
+        unique_ages = self.df["age"].str.strip().unique()
+        unique_races = self.df["race"].str.strip().unique()
+
+        # Dodaj wszystkie odkryte kategorie do encoderów (jeśli nie ma ich już)
+        for gender in unique_genders:
+            self.gender_encoder.encode(str(gender))
+        for age in unique_ages:
+            self.age_encoder.encode(str(age))
+        for race in unique_races:
+            self.race_encoder.encode(str(race))
+
+        # Wyłącz dynamiczne dodawanie nowych kategorii
+        self.gender_encoder.allow_unknown = False
+        self.age_encoder.allow_unknown = False
+        self.race_encoder.allow_unknown = False
 
     def __len__(self):
         return len(self.df)
