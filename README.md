@@ -35,6 +35,19 @@ python train.py --data_root /sciezka/do/FairFace --image_size 64 --epochs 30 --b
 - Trening można wznowić: `--resume ./checkpoints/latest.pt`.
 - Dla lepszej jakości (kosztem czasu treningu i VRAM) można ustawić `--image_size 128`.
 
+### Wznowienie od konkretnego checkpointu
+
+Podaj plik checkpointu przez `--resume` i ustaw `--epochs` na docelową epokę:
+
+```bash
+python train.py --data_root ./dataset.zip --image_size 64 --batch_size 128 \
+  --epochs 30 --resume ./checkpoints/epoch_004.pt
+```
+
+Checkpoint `epoch_004.pt` zawiera stan po 4. epoce, więc trening rozpocznie się od epoki 5
+i będzie kontynuowany do epoki 30. Analogicznie można użyć dowolnego pliku
+`checkpoints/epoch_NNN.pt`; `latest.pt` wznawia od najnowszego zapisanego stanu.
+
 Orientacyjnie: 64x64, batch 128, GPU klasy RTX — sensowne, rozpoznawalne twarze po
 ok. 20–40 epokach (kilka godzin), pełna zbieżność cGAN może wymagać więcej.
 

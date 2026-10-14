@@ -43,6 +43,14 @@ Parametry:
 - --image_size: 64 lub 128
 - --epochs: liczba epok treningu
 - --batch_size: rozmiar batcha
+- --resume: ścieżka do checkpointu, od którego ma zostać wznowiony trening
+
+Wznowienie od konkretnego checkpointu:
+
+python train.py --data_root ./dataset.zip --image_size 64 --batch_size 128 --epochs 30 --resume ./checkpoints/epoch_004.pt
+
+Plik `epoch_004.pt` zawiera stan po 4. epoce, dlatego trening rozpocznie się od epoki 5.
+Zamiast niego można podać dowolny plik `checkpoints/epoch_NNN.pt` albo `latest.pt`.
 
 Wyniki treningu:
 - checkpoint zostanie zapisany do folderu checkpoints/
