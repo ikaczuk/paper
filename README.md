@@ -14,6 +14,7 @@ interaktywnie, przy zachowaniu tego samego wektora szumu ("tożsamości").
 - `models.py` — architektura Generatora i Dyskryminatora (warunkowy DCGAN)
 - `train.py` — pętla treningowa, zapisuje checkpointy i przykładowe obrazy
 - `generate_interactive.py` — aplikacja Gradio do interaktywnej generacji/modyfikacji cech
+- `analyze_fairface.py` — raport procentowego rozkładu etykiet FairFace
 
 ## Instalacja
 
@@ -22,6 +23,23 @@ pip install --break-system-packages torch torchvision pandas pillow tqdm gradio 
 ```
 
 (Dla przyspieszenia treningu zalecane GPU z CUDA — trening na samym CPU będzie bardzo wolny.)
+
+## Analiza rozkładu etykiet FairFace
+
+Narzędzie analizuje pliki CSV w katalogu FairFace lub bezpośrednio w archiwum ZIP,
+bez potrzeby rozpakowywania danych ani ładowania obrazów:
+
+```bash
+python analyze_fairface.py ./dataset.zip
+python analyze_fairface.py /sciezka/do/FairFace --split train
+python analyze_fairface.py ./dataset.zip --json-out raport.json
+```
+
+Domyślnie wyświetla osobne rozkłady dla `train` i `val`, w tym liczebności i procenty
+etykiet płci (`gender`), wieku (`age`) oraz rasy (`race`). Brakujące etykiety są
+uwzględniane jako „(brak danych)”. `White` jest kategorią rasy zapisaną w etykietach
+FairFace; raport nie przekształca jej w kategorię „kaukaską” ani nie wyciąga wniosków
+na podstawie samych obrazów.
 
 ## 1. Trening
 
