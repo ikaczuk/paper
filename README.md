@@ -83,7 +83,9 @@ Otworzy się aplikacja Gradio (link lokalny w konsoli), gdzie można:
   z zachowaniem tej samej "bazowej tożsamości" (wektora szumu z),
 - wylosować **zupełnie nową twarz** zaznaczając "Nowa losowa twarz",
 - przesuwać suwak **interpolacji** między dwiema losowymi tożsamościami przy
-  tych samych cechach demograficznych, obserwując płynne przejście twarzy.
+  tych samych cechach demograficznych, obserwując płynne przejście twarzy,
+- wygenerować i pobrać paczkę do 10 000 zdjęć o z góry wybranej płci, grupie wiekowej
+  i rasie; ZIP zawiera obrazy PNG oraz plik `metadata.csv` z przypisanymi cechami.
 
 ## Uwagi etyczne i jakościowe
 

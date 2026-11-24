@@ -14,7 +14,11 @@ Wymagania (pip install --break-system-packages):
 """
 
 import argparse
+import csv
+import io
 import os
+import tempfile
+import zipfile
 
 import numpy as np
 import torch
@@ -29,6 +33,67 @@ except ImportError as exc:  # pragma: no cover - zależność jest sprawdzana w 
     ) from exc
 
 from models import Generator, LATENT_DIM
+
+
+def create_batch_archive(
+    generator,
+    gender_label,
+    age_label,
+    race_label,
+    gender_categories,
+    age_categories,
+    race_categories,
+    count,
+    batch_size,
+    device,
+    progress=None,
+):
+    """Generuje paczkę obrazów dla jednego warunku i zwraca ścieżkę do ZIP-a."""
+    if not 1 <= count <= 10000:
+        raise ValueError("Liczba zdjęć musi mieścić się w zakresie 1-10000.")
+    if batch_size < 1:
+        raise ValueError("Rozmiar batcha musi być większy od zera.")
+
+    gender_idx = gender_categories.index(gender_label)
+    age_idx = age_categories.index(age_label)
+    race_idx = race_categories.index(race_label)
+    fd, archive_path = tempfile.mkstemp(suffix=".zip", prefix="fairface_batch_")
+    os.close(fd)
+
+    try:
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED) as archive:
+            metadata = io.StringIO()
+            writer = csv.writer(metadata)
+            writer.writerow(["filename", "gender", "age_group", "race"])
+
+            for start in range(0, count, batch_size):
+                current_size = min(batch_size, count - start)
+                z = torch.randn(current_size, LATENT_DIM, device=device)
+                genders = torch.full((current_size,), gender_idx, device=device, dtype=torch.long)
+                ages = torch.full((current_size,), age_idx, device=device, dtype=torch.long)
+                races = torch.full((current_size,), race_idx, device=device, dtype=torch.long)
+                images = generator(z, genders, ages, races)
+                images = (
+                    images.clamp(-1, 1).add(1).div(2).mul(255).byte()
+                    .permute(0, 2, 3, 1).cpu().numpy()
+                )
+
+                for offset, image_array in enumerate(images):
+                    filename = f"image_{start + offset + 1:05d}.png"
+                    image_buffer = io.BytesIO()
+                    Image.fromarray(image_array).save(image_buffer, format="PNG")
+                    archive.writestr(filename, image_buffer.getvalue())
+                    writer.writerow([filename, gender_label, age_label, race_label])
+
+                if progress is not None:
+                    progress(start + current_size, desc=f"Wygenerowano {start + current_size}/{count}")
+
+            archive.writestr("metadata.csv", metadata.getvalue())
+    except Exception:
+        os.remove(archive_path)
+        raise
+
+    return archive_path
 
 
 def parse_args():
@@ -126,6 +191,22 @@ def main():
         img = G(z_mix, gender_idx, age_idx, race_idx)
         return _tensor_to_pil(img)
 
+    def download_batch(gender_label, age_label, race_label, count, batch_size, progress=gr.Progress()):
+        """Wygeneruj i zwróć ZIP z obrazami o wspólnych cechach."""
+        return create_batch_archive(
+            G,
+            gender_label,
+            age_label,
+            race_label,
+            gender_categories,
+            age_categories,
+            race_categories,
+            int(count),
+            int(batch_size),
+            device,
+            progress,
+        )
+
     with gr.Blocks(title="FairFace cGAN - generator syntetycznych twarzy") as demo:
         gr.Markdown(
             "## Generowanie syntetycznych twarzy (cGAN wytrenowany na FairFace)\n"
@@ -161,6 +242,48 @@ def main():
             interp_image = gr.Image(label="Interpolowana twarz", type="pil")
 
         mix_slider.change(interpolate_faces, inputs=[gender_dd, age_dd, race_dd, mix_slider], outputs=interp_image)
+
+        gr.Markdown("---\n### Pobieranie paczki zdjęć")
+        with gr.Row():
+            with gr.Column():
+                batch_gender = gr.Dropdown(
+                    choices=gender_categories,
+                    value=gender_categories[0],
+                    label="Płeć dla całego batcha",
+                )
+                batch_age = gr.Dropdown(
+                    choices=age_categories,
+                    value=age_categories[len(age_categories) // 2],
+                    label="Grupa wiekowa dla całego batcha",
+                )
+                batch_race = gr.Dropdown(
+                    choices=race_categories,
+                    value=race_categories[0],
+                    label="Rasa dla całego batcha",
+                )
+                batch_count = gr.Number(
+                    value=100,
+                    precision=0,
+                    minimum=1,
+                    maximum=10000,
+                    label="Liczba zdjęć (1-10000)",
+                )
+                batch_size = gr.Slider(
+                    minimum=1,
+                    maximum=256,
+                    value=32,
+                    step=1,
+                    label="Rozmiar porcji generowania",
+                )
+                batch_button = gr.Button("Wygeneruj i pobierz ZIP", variant="primary")
+            with gr.Column():
+                batch_file = gr.File(label="Paczka ZIP")
+
+        batch_button.click(
+            download_batch,
+            inputs=[batch_gender, batch_age, batch_race, batch_count, batch_size],
+            outputs=batch_file,
+        )
 
     demo.launch()
 
